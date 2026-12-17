@@ -5,76 +5,63 @@ namespace App\Http\Controllers;
 use App\Models\API1Users;
 use Illuminate\Http\Request;
 use App\CustomClasses\CustomHeaderAuth;
-use Exception;
 
 class API1UsersController extends Controller
 {
-
-    public function show(Request $request,$id)
+    public function show(Request $request, $id)
     {
-        if($request->hasHeader('Authorization-Token') && $request->header('Authorization-Token')!="" )
-        {
-            $user = new CustomHeaderAuth($request->header('Authorization-Token'));
-            $validuser = API1Users::where('username',$user->getUsername())->where('password',$user->getPassword())->count();
+        if ($request->hasHeader('Authorization-Token') && $request->header('Authorization-Token') != "") {
+            $creds = new CustomHeaderAuth($request->header('Authorization-Token'));
+            $authUser = API1Users::where('username', $creds->getUsername())
+                ->where('password', $creds->getPassword())
+                ->first();
 
-            if($validuser>0)
-            {
-                return API1Users::find($id);
-            }
-            else
-            {
-                return response(json_encode(array("success"=>"false","cause"=>"usernameOrPasswordIncorrect")), 403)
-                ->header('Content-Type', 'application/json');
+            if (!$authUser) {
+                return response()->json(["success" => "false", "cause" => "usernameOrPasswordIncorrect"], 403);
             }
 
+            if ((int) $authUser->id !== (int) $id) {
+                return response()->json(["success" => "false", "cause" => "unauthorizedObjectAccess"], 403);
+            }
+
+            return $authUser;
         }
 
-        return response(json_encode(array("success"=>"false","cause"=>"authHeaderNotSet")), 403)
-            ->header('Content-Type', 'application/json');
+        return response()->json(["success" => "false", "cause" => "authHeaderNotSet"], 403);
     }
 
     public function store(Request $request)
     {
-        // try
-        // {
-            return API1Users::create(json_decode($request->getContent(), true));
-        // }
-        // catch(Exception $e)
-        // {
-        //     return response(json_encode($e),400)
-        //         ->header('Content-Type', 'application/json');
-        // }
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'username' => 'required|string|max:255',
+            'password' => 'required|string|min:6',
+            'course' => 'sometimes|string|max:255',
+        ]);
 
-        // return response(json_encode(array("success"=>"false")),400)
-        //     ->header('Content-Type', 'application/json');
+        return API1Users::create($validated);
     }
 
     public function update(Request $request, $id)
     {
+        if ($request->hasHeader('Authorization-Token') && $request->header('Authorization-Token') != "") {
+            $creds = new CustomHeaderAuth($request->header('Authorization-Token'));
+            $authUser = API1Users::where('username', $creds->getUsername())
+                ->where('password', $creds->getPassword())
+                ->first();
 
-        if($request->hasHeader('Authorization-Token') && $request->header('Authorization-Token')!="" )
-        {
-            $user = new CustomHeaderAuth($request->header('Authorization-Token'));
-            $validuser = API1Users::where('username',$user->getUsername())->where('password',$user->getPassword())->count();
-
-            if($validuser>0)
-            {
-                $user = API1Users::findorFail($id);
-                $user->update($request->all());
-
-                return $user;
-            }
-            else
-            {
-                return response(json_encode(array("success"=>"false","cause"=>"usernameOrPasswordIncorrect")), 401)
-                ->header('Content-Type', 'application/json');
+            if (!$authUser) {
+                return response()->json(["success" => "false", "cause" => "usernameOrPasswordIncorrect"], 401);
             }
 
+            if ((int) $authUser->id !== (int) $id) {
+                return response()->json(["success" => "false", "cause" => "unauthorizedObjectAccess"], 403);
+            }
+
+            $authUser->update($request->only(['name', 'course']));
+            return $authUser;
         }
 
-        return response(json_encode(array("success"=>"false","cause"=>"authHeaderNotSet")), 403)
-            ->header('Content-Type', 'application/json');
+        return response()->json(["success" => "false", "cause" => "authHeaderNotSet"], 403);
     }
-
-
 }

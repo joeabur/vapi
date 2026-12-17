@@ -10,6 +10,6 @@ class API6Users extends Model
     use HasFactory;
 
     public $timestamps = false;
-    protected $fillable=['name','username','password','credit'];
-    protected $hidden=['password'];
+    protected $fillable = ['name', 'username', 'password'];
+    protected $hidden = ['password'];
 }

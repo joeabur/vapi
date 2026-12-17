@@ -11,39 +11,33 @@ class API6UsersController extends Controller
 {
     public function show(Request $request)
     {
-        if($request->hasHeader('Authorization-Token') && $request->header('Authorization-Token')!="" )
-        {
+        if ($request->hasHeader('Authorization-Token') && $request->header('Authorization-Token') != "") {
             $user = new CustomHeaderAuth($request->header('Authorization-Token'));
-            $validuser = API6Users::where('username',$user->getUsername())->where('password',$user->getPassword())->first();
+            $validuser = API6Users::where('username', $user->getUsername())
+                ->where('password', $user->getPassword())
+                ->first();
 
-            if($validuser)
-            {
-
-                if($validuser->credit >= 100)
-                {
-                    $validuser['flag']=base64_decode(Variables::getAPI6Flag());
-
-                    return $validuser;
+            if ($validuser) {
+                if ($validuser->credit >= 100) {
+                    $validuser['flag'] = base64_decode(Variables::getAPI6Flag());
                 }
-                else
-                {
-                    return $validuser;
-                }
-            }
-            else
-            {
-                return response(json_encode(array("success"=>"false","cause"=>"usernameOrPasswordIncorrect")), 403)
-                ->header('Content-Type', 'application/json');
+                return $validuser;
             }
 
+            return response()->json(["success" => "false", "cause" => "usernameOrPasswordIncorrect"], 403);
         }
 
-        return response(json_encode(array("success"=>"false","cause"=>"authHeaderNotSet")), 403)
-            ->header('Content-Type', 'application/json');
+        return response()->json(["success" => "false", "cause" => "authHeaderNotSet"], 403);
     }
 
     public function store(Request $request)
     {
-        return API6Users::create(json_decode($request->getContent(), true))->makeHidden('credit')->toArray();
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'username' => 'required|string|max:255',
+            'password' => 'required|string|min:6',
+        ]);
+
+        return API6Users::create($validated)->makeHidden('credit')->toArray();
     }
 }
